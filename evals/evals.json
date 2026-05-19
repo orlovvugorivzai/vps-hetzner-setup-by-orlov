@@ -1,0 +1,19 @@
+{
+  "skill_name": "vps-hetzner-setup-by-orlov",
+  "evals": [
+    {
+      "id": 0,
+      "name": "remote-fresh-do",
+      "prompt": "Орендував свіжий дроплет на Hetzner. Ось дані доступу: IP 203.0.113.45, root, пароль P@ssw0rd123!_DO. Планую запускати там бекенд, тому треба нормально закрити всі дірки. Працюю з MacOS терміналу. Створи мені юзера `dev`, хай сервер називається `api-server`. Я ще не маю великого досвіду в адмініструванні Linux.",
+      "expected_output": "Skill should: (1) detect Remote mode (user is on Mac, talking to remote VPS), (2) extract IP/password from the message, (3) guide through all 14 steps in order, (4) generate SSH key on local machine FIRST (Step 1) before connecting, (5) defer SSH lockdown until Step 14 (after key-based login is verified), (6) emit a guide-file with credentials at the end, (7) explain WHY each step matters in beginner terms, (8) never suggest disabling root or password auth before Step 14.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "name": "audit-active-server",
+      "prompt": "Мій сервер `db-node` (є в ssh config) працює вже півроку. Наче все ок, але вчора я помітив якісь дивні підключення в логах з невідомих IP. Можеш просканувати і сказати, чи все в мене добре з безпекою? Що варто пофіксити прямо зараз?",
+      "expected_output": "Skill should: (1) recognise this is an audit, NOT a fresh setup, (2) point to references/security-audit.md, (3) start with Quick Audit (~30s) — SSH lockdown status, open ports, failed-login count, ufw, fail2ban, (4) interpret the failed-login count and explain that fail2ban handles brute-force automatically (so random IPs are expected IF fail2ban is active and config is locked down), (5) offer Extended/Full audits as escalation, (6) suggest concrete fixes from the Common Findings table for any 'red' items, (7) NOT walk through 14-step initial setup.",
+      "files": []
+    }
+  ]
+}

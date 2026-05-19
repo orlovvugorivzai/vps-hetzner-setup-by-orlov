@@ -1,0 +1,54 @@
+[
+  {
+    "query": "Взяв новий сервак на Hetzner, допоможи базово налаштувати",
+    "should_trigger": true
+  },
+  {
+    "query": "i just rented an ubuntu instance on vultr, need to lock it down",
+    "should_trigger": true
+  },
+  {
+    "query": "потрібно зробити базовий сек'юріті сетап для нової впски",
+    "should_trigger": true
+  },
+  {
+    "query": "can you guide me through securing my fresh debian droplet?",
+    "should_trigger": true
+  },
+  {
+    "query": "проведи аудит безпеки мого поточного сервера prod-backend",
+    "should_trigger": true
+  },
+  {
+    "query": "хочу налаштувати файрвол та захист від перебору паролів на сервері",
+    "should_trigger": true
+  },
+  {
+    "query": "need to disable root login and configure ssh keys on my cloud server",
+    "should_trigger": true
+  },
+  {
+    "query": "check if my VPS is vulnerable to hacking attempts",
+    "should_trigger": true
+  },
+  {
+    "query": "how to build a REST API in golang?",
+    "should_trigger": false
+  },
+  {
+    "query": "допоможи знайти помилку в цьому SQL запиті",
+    "should_trigger": false
+  },
+  {
+    "query": "what is the best way to center a div using tailwind?",
+    "should_trigger": false
+  },
+  {
+    "query": "як правильно налаштувати CI/CD пайплайн в гітхаб екшнс",
+    "should_trigger": false
+  },
+  {
+    "query": "write a regex to parse email addresses",
+    "should_trigger": false
+  }
+]
