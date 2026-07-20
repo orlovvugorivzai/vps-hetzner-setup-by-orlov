@@ -132,3 +132,89 @@ ssh {nickname} "sudo swapon /swapfile"
 ssh {nickname} "echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab"
 ssh {nickname} "free -h"
 ```
+
+## Automated Remote Backups via Rclone (Google Drive)
+
+Safeguard web application data, databases, and system configuration by backing up off-site to Google Drive.
+
+### 1. Install Rclone
+
+```bash
+ssh {nickname} "curl https://rclone.org/install.sh | sudo bash"
+ssh {nickname} "rclone --version"
+```
+
+### 2. Configure Google Drive Remote
+
+Run `rclone config` interactively on the server (or locally and copy the config token):
+
+```bash
+ssh {nickname} "rclone config"
+```
+
+1. Type `n` for **New remote**.
+2. Name it: `gdrive`
+3. Choose storage type: Select **Google Drive** (usually option `18` or `drive`).
+4. Leave `client_id` and `client_secret` blank (or provide custom GCP OAuth credentials).
+5. Choose scope: `1` (**Full access**).
+6. Auto config: Choose `N` if working over SSH without a browser on the remote server. On your local machine, run `rclone authorize "drive"` and paste the generated JSON auth code into the prompt.
+7. Confirm setup.
+
+Test the connection:
+
+```bash
+ssh {nickname} "rclone lsd gdrive:"
+```
+
+### 3. Create Automated Backup Script
+
+Save as `/usr/local/bin/backup-to-gdrive.sh` on the server:
+
+```bash
+ssh {nickname} "sudo tee /usr/local/bin/backup-to-gdrive.sh << 'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+BACKUP_DIR=\"/tmp/vps-backup-\$(date +%Y%m%d-%H%M%S)\"
+ARCHIVE_NAME=\"vps-backup-\$(date +%Y%m%d).tar.gz\"
+REMOTE_DEST=\"gdrive:vps-backups\"
+
+mkdir -p \"\${BACKUP_DIR}\"
+
+# 1. Backup system configs & web data
+mkdir -p \"\${BACKUP_DIR}/configs\"
+cp -r /etc/nginx /etc/ssh /etc/ufw /etc/fail2ban \"\${BACKUP_DIR}/configs/\" 2>/dev/null || true
+[ -d /var/www ] && cp -r /var/www \"\${BACKUP_DIR}/webroot\"
+
+# 2. Backup MySQL / PostgreSQL databases (if installed)
+if command -v mysqldump >/dev/null 2>&1; then
+    mysqldump --all-databases | gzip > \"\${BACKUP_DIR}/all-databases.sql.gz\" 2>/dev/null || true
+fi
+
+# 3. Compress archive
+tar -czf \"/tmp/\${ARCHIVE_NAME}\" -C \"\${BACKUP_DIR}\" .
+
+# 4. Sync to Google Drive
+rclone copy \"/tmp/\${ARCHIVE_NAME}\" \"\${REMOTE_DEST}\"
+
+# 5. Cleanup temporary local archives
+rm -rf \"\${BACKUP_DIR}\" \"/tmp/\${ARCHIVE_NAME}\"
+
+# 6. Retention policy: delete backups on Google Drive older than 30 days
+rclone delete \"\${REMOTE_DEST}\" --min-age 30d
+
+echo \"[OK] Backup completed and synced to \${REMOTE_DEST}/\${ARCHIVE_NAME}\"
+EOF"
+ssh {nickname} "sudo chmod +x /usr/local/bin/backup-to-gdrive.sh"
+```
+
+### 4. Schedule Weekly Automatic Backup (Tuesdays at 03:00 AM)
+
+Run the backup script automatically every Tuesday at 03:00 AM (1 hour before weekly system maintenance at 04:00 AM):
+
+```bash
+ssh {nickname} "sudo tee /etc/cron.d/rclone-gdrive-backup << 'EOF'
+0 3 * * 2 root /usr/local/bin/backup-to-gdrive.sh >> /var/log/rclone-backup.log 2>&1
+EOF"
+ssh {nickname} "sudo chmod 644 /etc/cron.d/rclone-gdrive-backup"
+```

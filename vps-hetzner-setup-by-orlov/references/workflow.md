@@ -83,7 +83,8 @@ ensure the upgrade process doesn't stall waiting for user input on
 kernel or grub configuration dialogs.
 
 ```bash
-apt update && DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt upgrade -y
+apt update && DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt upgrade -y && apt autoremove -y
+[ -f /var/run/reboot-required ] && echo "Notice: System reboot required (kernel updated)"
 ```
 
 ## Step 4: Provision Non-Root User
@@ -231,14 +232,40 @@ sudo sysctl -p /etc/sysctl.d/99-security.conf
 ## Step 11: Time Synchronisation + Essential Packages
 
 ```bash
-sudo apt install -y chrony curl wget git unzip net-tools
+sudo timedatectl set-timezone Europe/Kyiv
+sudo apt install -y chrony curl wget git unzip net-tools unattended-upgrades
 sudo systemctl enable chrony
 ```
 
-`chrony` maintains accurate system time (critical for TLS certificate
-validation, fail2ban log analysis, and authentication protocols).
-The remaining packages are standard utilities that most server
-operators expect to have available.
+`chrony` maintains accurate system time, and `timedatectl` ensures system logs align with `Europe/Kyiv` timezone (critical for log analysis and fail2ban timestamps).
+
+### Automatic Security Updates & Weekly Maintenance (Tuesday 04:00 AM)
+
+Configure `unattended-upgrades` to automatically apply security patches and clean up unused packages. Scheduled reboots (if a kernel update requires it) and full weekly upgrades run off-peak on **Tuesdays at 04:00 AM**:
+
+```bash
+sudo tee /etc/apt/apt.conf.d/50unattended-upgrades << 'EOF'
+Unattended-Upgrade::Allowed-Origins {
+    "${distro_id}:${distro_codename}-security";
+};
+Unattended-Upgrade::AutoFixInterruptedDpkg "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+EOF
+
+sudo tee /etc/apt/apt.conf.d/20auto-upgrades << 'EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+EOF
+
+# Schedule weekly full maintenance window for Tuesdays at 04:00 AM
+sudo tee /etc/cron.d/weekly-maintenance << 'EOF'
+0 4 * * 2 root apt update && DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt upgrade -y && apt autoremove -y && [ -f /var/run/reboot-required ] && /sbin/reboot
+EOF
+sudo chmod 644 /etc/cron.d/weekly-maintenance
+```
 
 ## Step 12: Set Up Local SSH Config (Remote mode)
 

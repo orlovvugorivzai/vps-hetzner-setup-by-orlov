@@ -357,8 +357,11 @@ sudo systemctl status fail2ban # fail2ban status (run on server)
 | Password login | Disabled |
 | UFW firewall | Active (SSH, 80, 443) |
 | fail2ban | Active (3 attempts → 24h ban) |
-| Kernel hardening | Applied (sysctl) |
-| Time synchronisation | Running (chrony) |
+| Kernel hardening | Applied (sysctl IPv4 + IPv6) |
+| Timezone & Sync | Europe/Kyiv (`chrony` active) |
+| Security updates | Automatic (`unattended-upgrades`) |
+| Weekly maintenance | Scheduled (Tuesdays at 04:00 AM) |
+| Off-site backups | Rclone Google Drive recipe (see `optional-software.md`) |
 
 ## 5. Troubleshooting
 
@@ -479,13 +482,16 @@ Security status:
    Password login disabled
    UFW firewall active (SSH, 80, 443)
    fail2ban running (3 attempts → 24h ban)
-   Kernel hardened (sysctl)
-   Time sync active (chrony)
+   Kernel hardened (sysctl IPv4 + IPv6)
+   Timezone set to Europe/Kyiv + chrony active
+   Auto-security updates active (unattended-upgrades)
+   Weekly maintenance scheduled (Tuesdays at 04:00 AM)
 
 Credentials guide: ~/vps-{nickname}-guide.md
    All passwords, commands, and instructions in one file.
 
 What's next (optional):
+   • Backups:  Rclone to Google Drive (see references/optional-software.md)
    • Docker:   see references/optional-software.md
    • Nginx:    see references/optional-software.md
    • Node.js:  see references/optional-software.md
