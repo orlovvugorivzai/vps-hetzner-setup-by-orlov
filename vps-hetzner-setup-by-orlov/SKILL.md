@@ -173,6 +173,6 @@ Always request explicit user confirmation before running:
 | `rm -rf` | CRITICAL — irreversible data destruction |
 | `docker system prune` | CRITICAL — removes containers, images, volumes |
 | `ufw disable` | HIGH — exposes all ports |
-| `systemctl restart sshd` | HIGH — may cause lockout (safe only after Step 14 key verification) |
+| `systemctl restart ssh` / `sshd` | HIGH — may cause lockout (safe only after Step 14 key verification) |
 | Database migrations | HIGH — irreversible schema modifications |
 | `--force` flag on package managers | MEDIUM-HIGH — can break system dependencies |

@@ -29,6 +29,7 @@ Windows 11 by default. If `ssh-keygen` is unavailable, enable it
 via *Settings → Apps → Optional features → OpenSSH Client*.
 
 ```powershell
+if (!(Test-Path "$HOME\.ssh")) { New-Item -ItemType Directory -Path "$HOME\.ssh" | Out-Null }
 ssh-keygen -t ed25519 -C "{username}@{nickname}" -f $HOME\.ssh\{nickname}_key -N '""'
 Get-Content $HOME\.ssh\{nickname}_key.pub
 ```
@@ -204,6 +205,7 @@ the setup process.
 
 ```bash
 sudo tee /etc/sysctl.d/99-security.conf << 'EOF'
+# IPv4 hardening
 net.ipv4.conf.all.rp_filter = 1
 net.ipv4.conf.default.rp_filter = 1
 net.ipv4.conf.all.accept_redirects = 0
@@ -216,6 +218,12 @@ net.ipv4.conf.default.log_martians = 1
 net.ipv4.icmp_echo_ignore_broadcasts = 1
 net.ipv4.conf.all.accept_source_route = 0
 net.ipv4.conf.default.accept_source_route = 0
+
+# IPv6 hardening
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv6.conf.default.accept_redirects = 0
+net.ipv6.conf.all.accept_ra = 0
+net.ipv6.conf.default.accept_ra = 0
 EOF
 sudo sysctl -p /etc/sysctl.d/99-security.conf
 ```

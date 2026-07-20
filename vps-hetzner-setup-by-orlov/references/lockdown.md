@@ -53,7 +53,7 @@ maxretry = 5
 enabled = true
 port = ssh
 filter = sshd
-logpath = /var/log/auth.log
+backend = systemd
 maxretry = 3
 bantime = 24h
 JAILEOF
@@ -63,13 +63,18 @@ sudo systemctl enable fail2ban && sudo systemctl restart fail2ban'
 ### 14R-4: Apply SSH lockdown
 
 ```bash
-ssh {nickname} 'sudo sed -i "s/^#\?PermitRootLogin.*/PermitRootLogin no/" /etc/ssh/sshd_config && sudo sed -i "s/^#\?PasswordAuthentication.*/PasswordAuthentication no/" /etc/ssh/sshd_config && sudo systemctl restart sshd'
+ssh {nickname} 'sudo mkdir -p /etc/ssh/sshd_config.d && sudo tee /etc/ssh/sshd_config.d/99-hardening.conf << SSHEOF
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+SSHEOF
+sudo sed -i "s/^#\?PermitRootLogin.*/PermitRootLogin no/" /etc/ssh/sshd_config && sudo sed -i "s/^#\?PasswordAuthentication.*/PasswordAuthentication no/" /etc/ssh/sshd_config && (sudo systemctl restart ssh || sudo systemctl restart sshd)'
 ```
 
 ### 14R-5: Validate lockdown + connectivity
 
 ```bash
-ssh {nickname} "grep -E 'PermitRootLogin|PasswordAuthentication' /etc/ssh/sshd_config && sudo systemctl status fail2ban --no-pager -l && echo 'Lockdown OK'"
+ssh {nickname} "grep -E 'PermitRootLogin|PasswordAuthentication' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null && sudo systemctl status fail2ban --no-pager -l && echo 'Lockdown OK'"
 ```
 
 Expected: `PermitRootLogin no`, `PasswordAuthentication no`, fail2ban
@@ -190,7 +195,7 @@ maxretry = 5
 enabled = true
 port = ssh
 filter = sshd
-logpath = /var/log/auth.log
+backend = systemd
 maxretry = 3
 bantime = 24h
 EOF
@@ -201,15 +206,21 @@ sudo systemctl restart fail2ban
 Disable root and password access:
 
 ```bash
+sudo mkdir -p /etc/ssh/sshd_config.d
+sudo tee /etc/ssh/sshd_config.d/99-hardening.conf << 'EOF'
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+EOF
 sudo sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
 sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
-sudo systemctl restart sshd
+sudo systemctl restart ssh || sudo systemctl restart sshd
 ```
 
 Validate on the server:
 
 ```bash
-grep -E "PermitRootLogin|PasswordAuthentication" /etc/ssh/sshd_config
+grep -E "PermitRootLogin|PasswordAuthentication" /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null
 sudo systemctl status fail2ban --no-pager
 ```
 
@@ -355,9 +366,9 @@ sudo systemctl status fail2ban # fail2ban status (run on server)
 |-------|----------|
 | Permission denied (publickey) | Verify key path and permissions: `ls -la ~/.ssh/{nickname}_key` |
 | Host key verification failed | Reset host key: `ssh-keygen -R {SERVER_IP}` then reconnect |
-| Connection refused | Check sshd status: `sudo systemctl status sshd` (use provider's web console) |
+| Connection refused | Check SSH status: `sudo systemctl status ssh || sudo systemctl status sshd` (use provider's web console) |
 | sudo asks for password each time | Expected behaviour — use the password from this guide |
-| Locked out after applying lockdown | Access via hosting provider's web console (KVM/VNC), revert `/etc/ssh/sshd_config`, restart sshd |
+| Locked out after applying lockdown | Access via hosting provider's web console (KVM/VNC), revert `/etc/ssh/sshd_config.d/99-hardening.conf` and `/etc/ssh/sshd_config`, restart SSH (`sudo systemctl restart ssh || sudo systemctl restart sshd`) |
 
 ## 6. Automated Setup via Claude Code (for Local-mode follow-up)
 
@@ -424,7 +435,7 @@ forwarding).**
    enabled = true
    port = ssh
    filter = sshd
-   logpath = /var/log/auth.log
+   backend = systemd
    maxretry = 3
    bantime = 24h
    JAILEOF
@@ -432,11 +443,16 @@ forwarding).**
    ```
 8. Disable password and root login:
    ```
-   ssh {nickname} 'sudo sed -i "s/^#\?PermitRootLogin.*/PermitRootLogin no/" /etc/ssh/sshd_config && sudo sed -i "s/^#\?PasswordAuthentication.*/PasswordAuthentication no/" /etc/ssh/sshd_config && sudo systemctl restart sshd'
+   ssh {nickname} 'sudo mkdir -p /etc/ssh/sshd_config.d && sudo tee /etc/ssh/sshd_config.d/99-hardening.conf << SSHEOF
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+SSHEOF
+   sudo sed -i "s/^#\?PermitRootLogin.*/PermitRootLogin no/" /etc/ssh/sshd_config && sudo sed -i "s/^#\?PasswordAuthentication.*/PasswordAuthentication no/" /etc/ssh/sshd_config && (sudo systemctl restart ssh || sudo systemctl restart sshd)'
    ```
 9. Verify everything works after lockdown:
    ```
-   ssh {nickname} "grep -E 'PermitRootLogin|PasswordAuthentication' /etc/ssh/sshd_config && sudo systemctl status fail2ban --no-pager && echo 'Server fully secured'"
+   ssh {nickname} "grep -E 'PermitRootLogin|PasswordAuthentication' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null && sudo systemctl status fail2ban --no-pager && echo 'Server fully secured'"
    ```
 10. Inform the user: "Done. SSH key configured, fail2ban deployed,
     password login disabled. Connect with: `ssh {nickname}`."
