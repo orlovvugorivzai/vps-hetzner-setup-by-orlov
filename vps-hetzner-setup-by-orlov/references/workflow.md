@@ -223,8 +223,6 @@ net.ipv4.conf.default.accept_source_route = 0
 # IPv6 hardening
 net.ipv6.conf.all.accept_redirects = 0
 net.ipv6.conf.default.accept_redirects = 0
-net.ipv6.conf.all.accept_ra = 0
-net.ipv6.conf.default.accept_ra = 0
 EOF
 sudo sysctl -p /etc/sysctl.d/99-security.conf
 ```
@@ -239,9 +237,10 @@ sudo systemctl enable chrony
 
 `chrony` maintains accurate system time, and `timedatectl` ensures system logs align with `Europe/Kyiv` timezone (critical for log analysis and fail2ban timestamps).
 
-### Automatic Security Updates & Weekly Maintenance (Tuesday 04:00 AM)
+### Automatic Security Updates
 
-Configure `unattended-upgrades` to automatically apply security patches and clean up unused packages. Scheduled reboots (if a kernel update requires it) and full weekly upgrades run off-peak on **Tuesdays at 04:00 AM**:
+Configure `unattended-upgrades` to automatically apply security patches
+and clean up unused packages:
 
 ```bash
 sudo tee /etc/apt/apt.conf.d/50unattended-upgrades << 'EOF'
@@ -250,8 +249,10 @@ Unattended-Upgrade::Allowed-Origins {
 };
 Unattended-Upgrade::AutoFixInterruptedDpkg "true";
 Unattended-Upgrade::Remove-Unused-Dependencies "true";
-Unattended-Upgrade::Automatic-Reboot "true";
-Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+Unattended-Upgrade::Automatic-Reboot "false";
+// To enable automatic reboot after kernel updates, set to "true"
+// and uncomment the line below:
+// Unattended-Upgrade::Automatic-Reboot-Time "04:00";
 EOF
 
 sudo tee /etc/apt/apt.conf.d/20auto-upgrades << 'EOF'
@@ -259,12 +260,6 @@ APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 APT::Periodic::AutocleanInterval "7";
 EOF
-
-# Schedule weekly full maintenance window for Tuesdays at 04:00 AM
-sudo tee /etc/cron.d/weekly-maintenance << 'EOF'
-0 4 * * 2 root apt update && DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt upgrade -y && apt autoremove -y && [ -f /var/run/reboot-required ] && /sbin/reboot
-EOF
-sudo chmod 644 /etc/cron.d/weekly-maintenance
 ```
 
 ## Step 12: Set Up Local SSH Config (Remote mode)
@@ -276,6 +271,7 @@ the OS identified in Step 0.
 
 ```bash
 mkdir -p ~/.ssh && touch ~/.ssh/config && chmod 600 ~/.ssh/config
+if ! grep -q "Host {nickname}" ~/.ssh/config 2>/dev/null; then
 cat >> ~/.ssh/config << 'EOF'
 
 Host {nickname}
@@ -284,12 +280,14 @@ Host {nickname}
     IdentityFile ~/.ssh/{nickname}_key
     IdentitiesOnly yes
 EOF
+fi
 ```
 
 ### Windows (PowerShell)
 
 ```powershell
 if (!(Test-Path "$HOME\.ssh")) { New-Item -ItemType Directory -Path "$HOME\.ssh" | Out-Null }
+if (!(Select-String -Path "$HOME\.ssh\config" -Pattern "Host {nickname}" -Quiet -ErrorAction SilentlyContinue)) {
 Add-Content "$HOME\.ssh\config" @"
 
 Host {nickname}
@@ -298,6 +296,7 @@ Host {nickname}
     IdentityFile $HOME\.ssh\{nickname}_key
     IdentitiesOnly yes
 "@
+}
 ```
 
 Inform the user: **From this point forward, connect using

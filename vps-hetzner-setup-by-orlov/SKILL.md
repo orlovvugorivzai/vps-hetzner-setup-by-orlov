@@ -27,7 +27,7 @@ Hosting provider credentials (IP + root + password)
   → ⚠ VERIFY new user can log in (MANDATORY CHECKPOINT)
   → Configure firewall (ufw)
   → Apply kernel security parameters (sysctl)
-  → Set up timezone (Europe/Kyiv), chrony, unattended-upgrades + weekly Tuesday maintenance
+  → Set up timezone (Europe/Kyiv), chrony, unattended-upgrades
   → Create local ~/.ssh/config alias
   → Pre-lockdown security check
   → Build credentials cheat-sheet (guide file)

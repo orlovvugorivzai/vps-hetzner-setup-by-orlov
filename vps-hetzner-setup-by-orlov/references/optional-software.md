@@ -168,6 +168,12 @@ ssh {nickname} "rclone lsd gdrive:"
 
 ### 3. Create Automated Backup Script
 
+Before creating the script, ask the user:
+- **Which directories to back up** (e.g., `/home/{username}/myproject`,
+  `/var/www`, `/opt/app`) — these go into the `BACKUP_SOURCES` array.
+- **Whether MySQL and/or PostgreSQL are used** — the script handles
+  both automatically if the tools are installed.
+
 Save as `/usr/local/bin/backup-to-gdrive.sh` on the server:
 
 ```bash
@@ -179,29 +185,41 @@ BACKUP_DIR=\"/tmp/vps-backup-\$(date +%Y%m%d-%H%M%S)\"
 ARCHIVE_NAME=\"vps-backup-\$(date +%Y%m%d).tar.gz\"
 REMOTE_DEST=\"gdrive:vps-backups\"
 
+# === CUSTOMISE: directories to include in backups ===
+BACKUP_SOURCES=(
+    {USER_PROJECT_DIRS}  # e.g. /home/{username}/myproject /var/www
+)
+
 mkdir -p \"\${BACKUP_DIR}\"
 
-# 1. Backup system configs & web data
+# 1. Backup system configs
 mkdir -p \"\${BACKUP_DIR}/configs\"
 cp -r /etc/nginx /etc/ssh /etc/ufw /etc/fail2ban \"\${BACKUP_DIR}/configs/\" 2>/dev/null || true
-[ -d /var/www ] && cp -r /var/www \"\${BACKUP_DIR}/webroot\"
 
-# 2. Backup MySQL / PostgreSQL databases (if installed)
+# 2. Backup user-specified project directories
+for src in \"\${BACKUP_SOURCES[@]}\"; do
+    [ -d \"\${src}\" ] && cp -r \"\${src}\" \"\${BACKUP_DIR}/\" 2>/dev/null || true
+done
+
+# 3. Backup databases (if installed)
 if command -v mysqldump >/dev/null 2>&1; then
-    mysqldump --all-databases | gzip > \"\${BACKUP_DIR}/all-databases.sql.gz\" 2>/dev/null || true
+    mysqldump --all-databases | gzip > \"\${BACKUP_DIR}/all-mysql.sql.gz\" 2>/dev/null || true
+fi
+if command -v pg_dumpall >/dev/null 2>&1; then
+    sudo -u postgres pg_dumpall | gzip > \"\${BACKUP_DIR}/all-pg.sql.gz\" 2>/dev/null || true
 fi
 
-# 3. Compress archive
+# 4. Compress archive
 tar -czf \"/tmp/\${ARCHIVE_NAME}\" -C \"\${BACKUP_DIR}\" .
 
-# 4. Sync to Google Drive
+# 5. Sync to Google Drive
 rclone copy \"/tmp/\${ARCHIVE_NAME}\" \"\${REMOTE_DEST}\"
 
-# 5. Cleanup temporary local archives
+# 6. Cleanup temporary local archives
 rm -rf \"\${BACKUP_DIR}\" \"/tmp/\${ARCHIVE_NAME}\"
 
-# 6. Retention policy: delete backups on Google Drive older than 30 days
-rclone delete \"\${REMOTE_DEST}\" --min-age 30d
+# 7. Retention policy: delete old backup archives on Google Drive (30 days)
+rclone delete \"\${REMOTE_DEST}\" --min-age 30d --include \"vps-backup-*.tar.gz\"
 
 echo \"[OK] Backup completed and synced to \${REMOTE_DEST}/\${ARCHIVE_NAME}\"
 EOF"
@@ -210,7 +228,7 @@ ssh {nickname} "sudo chmod +x /usr/local/bin/backup-to-gdrive.sh"
 
 ### 4. Schedule Weekly Automatic Backup (Tuesdays at 03:00 AM)
 
-Run the backup script automatically every Tuesday at 03:00 AM (1 hour before weekly system maintenance at 04:00 AM):
+Run the backup script automatically every Tuesday at 03:00 AM:
 
 ```bash
 ssh {nickname} "sudo tee /etc/cron.d/rclone-gdrive-backup << 'EOF'
