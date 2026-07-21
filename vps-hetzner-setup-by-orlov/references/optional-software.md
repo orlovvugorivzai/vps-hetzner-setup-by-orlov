@@ -236,3 +236,56 @@ ssh {nickname} "sudo tee /etc/cron.d/rclone-gdrive-backup << 'EOF'
 EOF"
 ssh {nickname} "sudo chmod 644 /etc/cron.d/rclone-gdrive-backup"
 ```
+
+## Coolify (Self-hosted Heroku/Netlify Alternative)
+
+Coolify is a popular self-hosted platform. It runs inside Docker but requires SSH connection to the host (`host.docker.internal` on port 22) as the `root` user to manage resources. 
+
+Because we locked down SSH and root access in `SKILL.md`, you must apply this custom configuration to make Coolify work:
+
+### 1. Install Coolify
+
+Run the official installer on the server:
+
+```bash
+ssh {nickname} "curl -fsSL https://get.coollabs.io/coolify/install.sh | bash"
+```
+
+### 2. Add Coolify SSH Key to Root
+
+After loading the Coolify UI (usually at `http://{SERVER_IP}:8000`), copy the public key shown on the server settings page (e.g. `ssh-ed25519 AAAAC3...`), and add it to the host's root authorized keys:
+
+```bash
+ssh {nickname} "echo 'COOLIFY_PUBLIC_KEY' | sudo tee -a /root/.ssh/authorized_keys"
+ssh {nickname} "sudo chmod 700 /root/.ssh && sudo chmod 600 /root/.ssh/authorized_keys && sudo chown -R root:root /root/.ssh"
+```
+
+### 3. Allow Root SSH Login only from Local/Docker IPs
+
+To keep the server secure, root SSH access must remain disabled from the public internet. However, we can allow key-based root login exclusively for local connections (like the Coolify container).
+
+Update `/etc/ssh/sshd_config.d/99-hardening.conf` on the server:
+
+```bash
+ssh {nickname} "sudo cat << 'EOF' | sudo tee /etc/ssh/sshd_config.d/99-hardening.conf
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+
+# Allow root login only from localhost and Docker networks
+Match Address 127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+    PermitRootLogin prohibit-password
+
+Match all
+EOF"
+ssh {nickname} "sudo sshd -t && sudo systemctl restart ssh"
+```
+
+### 4. Ensure fail2ban Ignores Local Container Connections
+
+Verify that `/etc/fail2ban/jail.local` has `ignoreip` configured with local ranges (this is already set by default if you followed Step 14), so fail2ban doesn't ban the Coolify container:
+
+```ini
+[DEFAULT]
+ignoreip = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+```

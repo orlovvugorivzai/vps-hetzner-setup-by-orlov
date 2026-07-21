@@ -45,6 +45,7 @@ Expected output: `SSH key access OK`. If this fails, **stop immediately**
 ```bash
 ssh {nickname} 'sudo apt install -y fail2ban && sudo tee /etc/fail2ban/jail.local << JAILEOF
 [DEFAULT]
+ignoreip = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
 bantime = 1h
 findtime = 10m
 maxretry = 5
@@ -187,6 +188,7 @@ Deploy fail2ban:
 sudo apt install -y fail2ban
 sudo tee /etc/fail2ban/jail.local << 'EOF'
 [DEFAULT]
+ignoreip = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
 bantime = 1h
 findtime = 10m
 maxretry = 5
@@ -429,6 +431,7 @@ forwarding).**
    ```
    ssh {nickname} 'sudo apt install -y fail2ban && sudo tee /etc/fail2ban/jail.local << JAILEOF
    [DEFAULT]
+   ignoreip = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
    bantime = 1h
    findtime = 10m
    maxretry = 5
