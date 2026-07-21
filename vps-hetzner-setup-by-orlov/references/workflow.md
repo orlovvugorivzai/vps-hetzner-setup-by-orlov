@@ -29,6 +29,7 @@ Windows 11 by default. If `ssh-keygen` is unavailable, enable it
 via *Settings → Apps → Optional features → OpenSSH Client*.
 
 ```powershell
+if (!(Test-Path "$HOME\.ssh")) { New-Item -ItemType Directory -Path "$HOME\.ssh" | Out-Null }
 ssh-keygen -t ed25519 -C "{username}@{nickname}" -f $HOME\.ssh\{nickname}_key -N '""'
 Get-Content $HOME\.ssh\{nickname}_key.pub
 ```
@@ -82,7 +83,8 @@ ensure the upgrade process doesn't stall waiting for user input on
 kernel or grub configuration dialogs.
 
 ```bash
-apt update && DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt upgrade -y
+apt update && DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt upgrade -y && apt autoremove -y
+[ -f /var/run/reboot-required ] && echo "Notice: System reboot required (kernel updated)"
 ```
 
 ## Step 4: Provision Non-Root User
@@ -204,6 +206,7 @@ the setup process.
 
 ```bash
 sudo tee /etc/sysctl.d/99-security.conf << 'EOF'
+# IPv4 hardening
 net.ipv4.conf.all.rp_filter = 1
 net.ipv4.conf.default.rp_filter = 1
 net.ipv4.conf.all.accept_redirects = 0
@@ -216,6 +219,10 @@ net.ipv4.conf.default.log_martians = 1
 net.ipv4.icmp_echo_ignore_broadcasts = 1
 net.ipv4.conf.all.accept_source_route = 0
 net.ipv4.conf.default.accept_source_route = 0
+
+# IPv6 hardening
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv6.conf.default.accept_redirects = 0
 EOF
 sudo sysctl -p /etc/sysctl.d/99-security.conf
 ```
@@ -223,14 +230,37 @@ sudo sysctl -p /etc/sysctl.d/99-security.conf
 ## Step 11: Time Synchronisation + Essential Packages
 
 ```bash
-sudo apt install -y chrony curl wget git unzip net-tools
+sudo timedatectl set-timezone Europe/Kyiv
+sudo apt install -y chrony curl wget git unzip net-tools unattended-upgrades
 sudo systemctl enable chrony
 ```
 
-`chrony` maintains accurate system time (critical for TLS certificate
-validation, fail2ban log analysis, and authentication protocols).
-The remaining packages are standard utilities that most server
-operators expect to have available.
+`chrony` maintains accurate system time, and `timedatectl` ensures system logs align with `Europe/Kyiv` timezone (critical for log analysis and fail2ban timestamps).
+
+### Automatic Security Updates
+
+Configure `unattended-upgrades` to automatically apply security patches
+and clean up unused packages:
+
+```bash
+sudo tee /etc/apt/apt.conf.d/50unattended-upgrades << 'EOF'
+Unattended-Upgrade::Allowed-Origins {
+    "${distro_id}:${distro_codename}-security";
+};
+Unattended-Upgrade::AutoFixInterruptedDpkg "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "false";
+// To enable automatic reboot after kernel updates, set to "true"
+// and uncomment the line below:
+// Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+EOF
+
+sudo tee /etc/apt/apt.conf.d/20auto-upgrades << 'EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+EOF
+```
 
 ## Step 12: Set Up Local SSH Config (Remote mode)
 
@@ -241,6 +271,7 @@ the OS identified in Step 0.
 
 ```bash
 mkdir -p ~/.ssh && touch ~/.ssh/config && chmod 600 ~/.ssh/config
+if ! grep -q "Host {nickname}" ~/.ssh/config 2>/dev/null; then
 cat >> ~/.ssh/config << 'EOF'
 
 Host {nickname}
@@ -249,12 +280,14 @@ Host {nickname}
     IdentityFile ~/.ssh/{nickname}_key
     IdentitiesOnly yes
 EOF
+fi
 ```
 
 ### Windows (PowerShell)
 
 ```powershell
 if (!(Test-Path "$HOME\.ssh")) { New-Item -ItemType Directory -Path "$HOME\.ssh" | Out-Null }
+if (!(Select-String -Path "$HOME\.ssh\config" -Pattern "Host {nickname}" -Quiet -ErrorAction SilentlyContinue)) {
 Add-Content "$HOME\.ssh\config" @"
 
 Host {nickname}
@@ -263,6 +296,7 @@ Host {nickname}
     IdentityFile $HOME\.ssh\{nickname}_key
     IdentitiesOnly yes
 "@
+}
 ```
 
 Inform the user: **From this point forward, connect using

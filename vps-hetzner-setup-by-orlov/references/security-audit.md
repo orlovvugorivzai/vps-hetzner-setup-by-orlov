@@ -16,13 +16,13 @@ the firewall is active.
 
 ```bash
 # SSH hardening — expected values: "no" / "no"
-ssh {nickname} "grep -E 'PermitRootLogin|PasswordAuthentication' /etc/ssh/sshd_config"
+ssh {nickname} "grep -E 'PermitRootLogin|PasswordAuthentication' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null"
 
 # Listening ports
 ssh {nickname} "ss -tlnp | head -20"
 
 # Brute-force activity indicator (count of failed login attempts)
-ssh {nickname} "grep 'Failed password' /var/log/auth.log 2>/dev/null | wc -l"
+ssh {nickname} "grep 'Failed password' /var/log/auth.log 2>/dev/null | wc -l || journalctl _SYSTEMD_UNIT=ssh.service _SYSTEMD_UNIT=sshd.service 2>/dev/null | grep -i 'failed' | wc -l"
 
 # Firewall — expected: "Status: active"
 ssh {nickname} "sudo ufw status || sudo iptables -L -n | head -20"
@@ -72,8 +72,8 @@ ssh {nickname} "ss -tlnp"
 # All cron jobs across all users — common backdoor hiding spot
 ssh {nickname} "for user in \$(cut -f1 -d: /etc/passwd); do crontab -u \$user -l 2>/dev/null; done | grep -v '^#' | head -20"
 
-# Kernel hardening parameters — expected: 1 / 1 / 0
-ssh {nickname} "sysctl net.ipv4.conf.all.rp_filter net.ipv4.tcp_syncookies net.ipv4.conf.all.accept_redirects"
+# Kernel hardening parameters — expected: 1 / 1 / 0 / 0
+ssh {nickname} "sysctl net.ipv4.conf.all.rp_filter net.ipv4.tcp_syncookies net.ipv4.conf.all.accept_redirects net.ipv6.conf.all.accept_redirects"
 ```
 
 ## Lynis (Full System Scanner)
@@ -92,8 +92,8 @@ ssh {nickname} "sudo lynis audit system"
 
 | Issue Found | Recommended Fix |
 |-------------|-----------------|
-| `PermitRootLogin yes` | `sudo sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config && sudo systemctl restart sshd` |
-| `PasswordAuthentication yes` | `sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config && sudo systemctl restart sshd` |
+| `PermitRootLogin yes` | `sudo mkdir -p /etc/ssh/sshd_config.d && echo "PermitRootLogin no" | sudo tee /etc/ssh/sshd_config.d/99-hardening.conf && (sudo systemctl restart ssh || sudo systemctl restart sshd)` |
+| `PasswordAuthentication yes` | `sudo mkdir -p /etc/ssh/sshd_config.d && echo "PasswordAuthentication no" | sudo tee -a /etc/ssh/sshd_config.d/99-hardening.conf && (sudo systemctl restart ssh || sudo systemctl restart sshd)` |
 | UFW showing inactive | `sudo ufw allow ssh && sudo ufw --force enable` |
 | fail2ban not installed | Follow `SKILL.md` Step 14R-3 / 14L-6 |
 | Kernel hardening missing | Follow `SKILL.md` Step 10 |
@@ -110,6 +110,6 @@ while you still depend on password login will lock you out.
 | Error Message | Root Cause | Resolution |
 |---------------|-----------|------------|
 | `Permission denied (publickey)` | Incorrect key, wrong file path, or bad permissions | Verify `~/.ssh/authorized_keys` ownership (700 on directory, 600 on file) |
-| `Connection refused` | sshd not running, incorrect port, or firewall blocking SSH | `sudo systemctl status sshd`; verify port; `sudo ufw status` |
+| `Connection refused` | SSH service not running, incorrect port, or firewall blocking SSH | `sudo systemctl status ssh || sudo systemctl status sshd`; verify port; `sudo ufw status` |
 | `Host key verification failed` | Server was reinstalled (host key changed) | `ssh-keygen -R {SERVER_IP}` then reconnect |
 | `Connection timed out` | Incorrect IP, firewall blocking, or network path broken | Confirm IP address, check `sudo ufw status`, try from a different network |
