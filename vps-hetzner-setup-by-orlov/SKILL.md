@@ -27,7 +27,7 @@ Hosting provider credentials (IP + root + password)
   → ⚠ VERIFY new user can log in (MANDATORY CHECKPOINT)
   → Configure firewall (ufw)
   → Apply kernel security parameters (sysctl)
-  → Set up time synchronisation + essential packages
+  → Set up timezone (Europe/Kyiv), chrony, unattended-upgrades
   → Create local ~/.ssh/config alias
   → Pre-lockdown security check
   → Build credentials cheat-sheet (guide file)
@@ -173,6 +173,6 @@ Always request explicit user confirmation before running:
 | `rm -rf` | CRITICAL — irreversible data destruction |
 | `docker system prune` | CRITICAL — removes containers, images, volumes |
 | `ufw disable` | HIGH — exposes all ports |
-| `systemctl restart sshd` | HIGH — may cause lockout (safe only after Step 14 key verification) |
+| `systemctl restart ssh` / `sshd` | HIGH — may cause lockout (safe only after Step 14 key verification) |
 | Database migrations | HIGH — irreversible schema modifications |
 | `--force` flag on package managers | MEDIUM-HIGH — can break system dependencies |
